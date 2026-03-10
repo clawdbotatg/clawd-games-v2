@@ -2,29 +2,51 @@
 pragma solidity ^0.8.19;
 
 import "./DeployHelpers.s.sol";
-import "../contracts/YourContract.sol";
+import "../contracts/MockGameToken.sol";
+import "../contracts/CommitReveal.sol";
+import "../contracts/GameTreasury.sol";
+import "../contracts/GameRegistry.sol";
 
-/**
- * @notice Deploy script for YourContract contract
- * @dev Inherits ScaffoldETHDeploy which:
- *      - Includes forge-std/Script.sol for deployment
- *      - Includes ScaffoldEthDeployerRunner modifier
- *      - Provides `deployer` variable
- * Example:
- * yarn deploy --file DeployYourContract.s.sol  # local anvil chain
- * yarn deploy --file DeployYourContract.s.sol --network optimism # live network (requires keystore)
- */
 contract DeployYourContract is ScaffoldETHDeploy {
-    /**
-     * @dev Deployer setup based on `ETH_KEYSTORE_ACCOUNT` in `.env`:
-     *      - "scaffold-eth-default": Uses Anvil's account #9 (0xa0Ee7A142d267C1f36714E4a8F75612F20a79720), no password prompt
-     *      - "scaffold-eth-custom": requires password used while creating keystore
-     *
-     * Note: Must use ScaffoldEthDeployerRunner modifier to:
-     *      - Setup correct `deployer` account and fund it
-     *      - Export contract addresses & ABIs to `nextjs` packages
-     */
     function run() external ScaffoldEthDeployerRunner {
-        new YourContract(deployer);
+        // 1. Deploy MockGameToken
+        MockGameToken mockToken = new MockGameToken();
+        deployments.push(Deployment("MockGameToken", address(mockToken)));
+        console.log("MockGameToken deployed at:", address(mockToken));
+
+        // 2. Deploy CommitReveal with deployer as facilitator
+        CommitReveal commitReveal = new CommitReveal(deployer);
+        deployments.push(Deployment("CommitReveal", address(commitReveal)));
+        console.log("CommitReveal deployed at:", address(commitReveal));
+
+        // 3. Deploy GameTreasury with deployer as owner
+        GameTreasury treasury = new GameTreasury(deployer);
+        deployments.push(Deployment("GameTreasury", address(treasury)));
+        console.log("GameTreasury deployed at:", address(treasury));
+
+        // 4. Deploy GameRegistry
+        GameRegistry registry = new GameRegistry();
+        deployments.push(Deployment("GameRegistry", address(registry)));
+        console.log("GameRegistry deployed at:", address(registry));
+
+        // On local chain (31337), set up test data
+        if (block.chainid == 31337) {
+            // Mint 1,000,000 tokens to deployer
+            mockToken.mint(deployer, 1_000_000 ether);
+            console.log("Minted 1,000,000 MGT to deployer");
+
+            // Approve and deposit 100,000 tokens into treasury
+            mockToken.approve(address(treasury), 100_000 ether);
+            treasury.deposit(address(mockToken), 100_000 ether);
+            console.log("Deposited 100,000 MGT into treasury");
+
+            // Register example game: Lobster Runner
+            registry.registerGame(
+                "Lobster Runner",
+                address(mockToken),
+                "http://localhost:3002"
+            );
+            console.log("Registered game: Lobster Runner");
+        }
     }
 }
